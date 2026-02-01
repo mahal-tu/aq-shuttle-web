@@ -56,6 +56,8 @@ function access_token() {
     } else {
       error_log('Error: No access token in auth response:' . $auth_response);
     }
+  } else {
+    error_log('Error: no access token:' . curl_error($auth_curl));
   }
   curl_close($auth_curl);
 

@@ -163,7 +163,6 @@ curl_close($robot_curl);
 
 
 // open compartment if necessary
-// TODO 2025-08-30 needs to change depending on strategy coordinated with Cartken
 if ($do_unlock && ($orderDto->status === 'WaitingForHandover')) {
 
   // add random delay by opening only every nth call
@@ -199,45 +198,62 @@ if ($do_unlock && ($orderDto->status === 'WaitingForHandover')) {
 }
 
 if($env['DB_SERVER'] != null) {
-  $conn = new mysqli($env['DB_SERVER'], $env['DB_USERNAME'], $env['DB_PASSWORD'], $env['DB_NAME']);
-  if ($conn->connect_error) {
-    error_log('Could not connect to db');
-    http_response_code(500);
-    exit();
-  }
 
-  $sql = "CREATE TABLE IF NOT EXISTS crtklog (" .
-    "id CHAR(63) NOT NULL, " .
-    "create_time DATETIME NOT NULL DEFAULT UTC_TIMESTAMP, " .
-    "robot_id VARCHAR(63) NULL, " .
-    "target_adr VARCHAR(255) NULL, " .
-    "last_update DATETIME NOT NULL, " .
-    "orderdata JSON NOT NULL, " .
-    "PRIMARY KEY (id)) ENGINE = InnoDB;";
-  $result = $conn->query($sql);
-  if ($result === false) {
-    error_log('Failed to create or verify crtklog table: ' . $conn->error);
-    http_response_code(500);
+  try {
+    $driver = new mysqli_driver();
+    $driver->report_mode = MYSQLI_REPORT_ALL;
+
+    $db_server = $env['DB_SERVER'] ?? null;
+    $db_user = $env['DB_USERNAME'] ?? null;
+    $db_pass = $env['DB_PASSWORD'] ?? null;
+    $db_name = $env['DB_NAME'] ?? null;
+    $conn = new mysqli($db_server, $db_user, $db_pass, $db_name);
+    if ($conn->connect_error) {
+      error_log('Webhook: Could not connect to db');
+      http_response_code(500);
+      exit();
+    }
+
+    $sql = "CREATE TABLE IF NOT EXISTS crtklog (" .
+      "id CHAR(63) NOT NULL, " .
+      "create_time DATETIME NOT NULL DEFAULT UTC_TIMESTAMP, " .
+      "robot_id VARCHAR(63) NULL, " .
+      "target_adr VARCHAR(255) NULL, " .
+      "last_update DATETIME NOT NULL, " .
+      "orderdata JSON NOT NULL, " .
+      "PRIMARY KEY (id)) ENGINE = InnoDB;";
+    $result = $conn->query($sql);
+    if ($result === false) {
+      error_log('Failed to create or verify crtklog table: ' . $conn->error);
+      http_response_code(500);
+      $conn->close();
+      exit();
+    }
+
+    $target_adr = htmlspecialchars(end($payloadData['handovers'])['displayName'] ?? '', ENT_QUOTES, 'UTF-8');
+    if (strlen($target_adr) > 255) {
+      error_log("Target address too long");
+      $target_adr = substr($target_adr, 0, 255);
+    }
+
+    $stmt = $conn->prepare("INSERT INTO crtklog (id, create_time, robot_id, target_adr, last_update, orderdata) VALUES (?, UTC_TIMESTAMP(), ?, ?, UTC_TIMESTAMP(), ?) ON DUPLICATE KEY UPDATE last_update=UTC_TIMESTAMP(), orderdata=?");
+    $stmt->bind_param("sssss", $orderDto->id, $orderDto->assignedRobotId, $target_adr, $rawPayload, $rawPayload);
+    if (!$stmt->execute()) {
+      error_log('Failed to insert/update order data: ' . $stmt->error);
+      http_response_code(500);
+      $conn->close();
+      exit();
+    }
+    $stmt->close();
     $conn->close();
-    exit();
-  }
 
-  $target_adr = htmlspecialchars(end($payloadData['handovers'])['displayName'] ?? '', ENT_QUOTES, 'UTF-8');
-  if (strlen($target_adr) > 255) {
-    error_log("Target address too long");
-    $target_adr = substr($target_adr, 0, 255);
-  }
-
-  $stmt = $conn->prepare("INSERT INTO crtklog (id, create_time, robot_id, target_adr, last_update, orderdata) VALUES (?, UTC_TIMESTAMP(), ?, ?, UTC_TIMESTAMP(), ?) ON DUPLICATE KEY UPDATE last_update=UTC_TIMESTAMP(), orderdata=?");
-  $stmt->bind_param("sssss", $orderDto->id, $orderDto->assignedRobotId, $target_adr, $rawPayload, $rawPayload);
-  if (!$stmt->execute()) {
-    error_log('Failed to insert/update order data: ' . $stmt->error);
+  } catch(mysqli_sql_exception $e) {
+    error_log('webhook mysql error: ' . $e->__toString());
     http_response_code(500);
-    $conn->close();
     exit();
   }
-  $stmt->close();
-  $conn->close();
+} else {
+  error_log('no logging to db configured');
 }
 
 http_response_code(200);

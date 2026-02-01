@@ -9,7 +9,7 @@ $update_interval = $env["UI_UPDATE_MS"] ?? 60000;
 $login_required = isset($env['UI_REQUIRE_LOGIN']) ? (int)$env['UI_REQUIRE_LOGIN'] !== 0 : false;
 
 session_name('AQSAuth');
-session_start();
+if(!session_start()) error_log("Could not start session");
 
 // Generate CSRF token if not present
 if (empty($_SESSION['csrf_token'])) {
@@ -341,7 +341,7 @@ if($robot_id === null) {
         document.getElementById('debug').innerText = JSON.stringify(data);
 
         fetch('eid.php', {
-          method: 'PUT',
+          method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'X-CSRF-Token': '<?php echo $_SESSION['csrf_token']; ?>'

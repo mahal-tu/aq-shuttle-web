@@ -16,6 +16,16 @@ $webhook_secret = $env["AQS_WEBHOOK_SECRET"];
 $webhook_ttl = $env["AQS_WEBHOOK_TTL"];
 $use_webhook = true; # $env["WEBHOOK_UNLOCK"] != 0;
 
+// Restrict CORS to specific origin (configure in .env)
+$allowed_origin = $env["CORS_ALLOWED_ORIGIN"] ?? 'http://localhost';
+header('Access-Control-Allow-Origin: ' . $allowed_origin);
+header('Access-Control-Allow-Methods: POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, X-CSRF-Token');
+header('Access-Control-Max-Age: 3600');
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+  http_response_code(200);
+  exit();
+}
 
 // Start session and handle auth token
 require_once __DIR__ . '/common.php';
@@ -24,15 +34,14 @@ require_once __DIR__ . '/common.php';
 session_name('AQSAuth');
 if(!session_start()) error_log("Could not start session");
 
-// Initialize CSRF token if needed
-if (empty($_SESSION['csrf_token'])) {
-  $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
+// must keep the token and copy to the new session used for 
+// communication between webhook, eid, and online-order (on reload of the page)
+$csrf_token = "";
 
 // Verify CSRF token on POST requests
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $csrf_token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
-  if (!hash_equals($_SESSION['csrf_token'] ?? '', $csrf_token ?? '')) {
+  if (!hash_equals($_SESSION['csrf_token'] ?? 'x', $csrf_token ?? '')) {
     error_log("CSRF token mismatch");
     http_response_code(403);
     echo json_encode(['error' => 'CSRF token invalid']);
@@ -41,7 +50,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
 }
 
-session_commit();
+// nothing to write, here
+session_abort();
 
 // Get cached API credentials (file-based, no session needed)
 $access_token = access_token();
@@ -223,6 +233,7 @@ if (curl_getinfo($order_curl, CURLINFO_HTTP_CODE) == 201) {
   if(!session_start()) error_log("Could not start session");
   $_SESSION['rid'] = $robot->id;
   $_SESSION['oid'] = $orderData['id'];
+  $_SESSION['csrf_token'] = $csrf_token;
   if(!session_commit()) error_log("Could not close session");
 
   $http_code = 200;

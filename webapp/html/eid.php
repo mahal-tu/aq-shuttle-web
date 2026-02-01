@@ -5,21 +5,28 @@ $env = parse_ini_file(__DIR__ . '/../.env');
 // Restrict CORS to specific origin (configure in .env)
 $allowed_origin = $env["CORS_ALLOWED_ORIGIN"] ?? 'http://localhost';
 header('Access-Control-Allow-Origin: ' . $allowed_origin);
-header('Access-Control-Allow-Methods: PUT, OPTIONS');
+header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, X-CSRF-Token');
 header('Access-Control-Max-Age: 3600');
-
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+  http_response_code(200);
+  exit();
+}
 // Start session and verify CSRF token
 session_name('AQSAuth');
 session_start();
 
-if ($_SERVER['REQUEST_METHOD'] === 'PUT') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   // Verify CSRF token
   $csrf_token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
-  if (!hash_equals($_SESSION['csrf_token'] ?? '', $csrf_token ?? '')) {
+  if (!hash_equals($_SESSION['csrf_token'] ?? 'x', $csrf_token ?? '')) {
     error_log("CSRF token mismatch in eid.php");
     http_response_code(403);
-    echo json_encode(['error' => 'CSRF token invalid']);
+    echo json_encode(['error' => 'CSRF token invalid',
+        'srv' => $_SESSION['csrf_token'],
+        'cli' => $csrf_token,
+        'sess' => $_SESSION
+    ]);
     session_commit();
     exit;
   }
@@ -73,6 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'PUT') {
   $_SESSION['pin'] = $pin;
   $_SESSION['eta'] = $eta;
   $_SESSION['dst'] = $dst;
+  session_commit();
 }
 
 http_response_code(200);

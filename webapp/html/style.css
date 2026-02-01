@@ -5,7 +5,6 @@ body {
   flex-direction: column; /* Arrange content vertically */
   overflow-y: auto;
   font-family: sans-serif, Arial, Helvetica;
-  /* font-size: max(1.5vh,1.5vw); */
   user-select: none;
   -webkit-user-select: none;
   -moz-user-select: none;
@@ -36,7 +35,6 @@ footer {
   padding: .5vh 1vw;
   background-color: #101010;
   color: white;
-  font-size: max(1.3vh, 2vw);
 }
 
 footer a {

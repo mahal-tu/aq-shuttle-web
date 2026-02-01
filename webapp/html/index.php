@@ -113,14 +113,14 @@ if ($login_required) {
             }
           });
         })
-    .catch(err => {
-      // Remove all markers
-      for (var id in robotMarkers) {
-        map.removeLayer(robotMarkers[id]);
-        delete robotMarkers[id];
-      }
-      console.error('Failed to fetch robots:', err)
-    });
+        .catch(err => {
+        // Remove all markers
+        for (var id in robotMarkers) {
+            map.removeLayer(robotMarkers[id]);
+            delete robotMarkers[id];
+        }
+        console.error('Failed to fetch robots:', err)
+        });
     }
 
     // Initial load
