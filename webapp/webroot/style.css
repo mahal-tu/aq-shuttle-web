@@ -1,0 +1,68 @@
+body {
+  margin: 0; /* Remove default body margins */
+  height: 100vh; /* Make body take full viewport height */
+  display: flex;
+  flex-direction: column; /* Arrange content vertically */
+  overflow-y: auto;
+  font-family: sans-serif, Arial, Helvetica;
+  /* font-size: max(1.5vh,1.5vw); */
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+div.pad {
+  padding: 1vh 1vw;
+}
+
+p {
+  padding: 0vh 0vw;
+  margin: 0;
+}
+
+div#heading {
+  font-weight: bold;
+  width: 70%;
+}
+
+footer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  z-index: 1000;
+  padding: .5vh 1vw;
+  background-color: #101010;
+  color: white;
+  font-size: max(1.3vh, 2vw);
+}
+
+footer a {
+  color: white;
+  text-decoration: none;
+  font-weight: bold;
+  margin: 0vh .75vw;
+}
+
+footer a:visited {
+  color: white;
+}
+
+footer a:hover {
+  color: #78232d;
+}
+
+.fadeout {
+  animation: fadeOut 1s forwards;
+}
+
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
